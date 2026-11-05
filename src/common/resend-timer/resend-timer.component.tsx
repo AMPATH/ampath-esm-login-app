@@ -9,11 +9,11 @@ interface ResendTimerProps {
 }
 
 const ResendTimer: React.FC<ResendTimerProps> = ({ username, password }) => {
-  const RESEND_SECONDS = 30;
+  const RESEND_SECONDS = 60;
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
   const session = useSession();
 
-  const uuid = session.user.person.uuid;
+  const uuid = session?.user?.person.uuid;
 
   useEffect(() => {
     if (secondsLeft === 0) return;
