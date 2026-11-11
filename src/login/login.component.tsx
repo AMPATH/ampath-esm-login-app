@@ -111,8 +111,9 @@ const Login: React.FC = () => {
         const session = sessionStore.session;
         const authenticated = sessionStore?.session?.authenticated;
         const username = sessionStore?.session?.user?.username;
+        const isOtpExemptUser = session?.user?.roles?.some((role) => role.name === 'Disable login OTP');
 
-        if (isOtpEnabled === true && username !== 'admin') {
+        if (isOtpEnabled === true && !isOtpExemptUser) {
           if (authenticated) {
             if (session.sessionLocation) {
               let to = loginLinks?.loginSuccess || '/home';
