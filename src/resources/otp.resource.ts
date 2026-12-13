@@ -51,6 +51,20 @@ export async function getEmailAndPhone(uuid: string, username: string, password:
   }
 }
 
+/**
+ * openmrsFetch throws on non-2xx responses; the ETL server's message (and, for
+ * rate limiting, `retryAfter` seconds) is on the error's responseBody.
+ */
+export function otpErrorMessage(error: any): string {
+  const body = error?.responseBody;
+  const message = body?.message || error?.message || 'Failed to send OTP';
+  const retryAfter = Number(body?.retryAfter);
+  if (error?.response?.status === 429 && retryAfter > 0) {
+    return `${message} Try again in ${retryAfter} seconds.`;
+  }
+  return message;
+}
+
 export async function getOtp(username: string, password: string, email: string, phone: string) {
   const etlBaseUrl = await getEtlBaseUrl();
   const key = await getOtpKey();
@@ -60,7 +74,11 @@ export async function getOtp(username: string, password: string, email: string, 
   try {
     const url = `${etlBaseUrl}/otp?${params.toString()}`;
 
-    const res = await openmrsFetch(url);
+    const res = await openmrsFetch(url, {
+      headers: {
+        Authorization: `Basic ${credentials}`,
+      },
+    });
 
     const data = await res.json();
 
@@ -70,7 +88,7 @@ export async function getOtp(username: string, password: string, email: string, 
 
     return data.data;
   } catch (error) {
-    throw new Error(error.message);
+    throw new Error(otpErrorMessage(error));
   }
 }
 
@@ -81,18 +99,20 @@ export async function verifyOtp(username: string, password: string, otp: string)
 
   const body = { username, otp };
 
-  const res = await openmrsFetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'Application/json',
-      Authorization: `Basic ${credentials}`,
-    },
-    body: JSON.stringify(body),
-  });
+  try {
+    const res = await openmrsFetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'Application/json',
+        Authorization: `Basic ${credentials}`,
+      },
+      body: JSON.stringify(body),
+    });
 
-  const data = await res.json();
-
-  return data;
+    return await res.json();
+  } catch (error) {
+    throw new Error(otpErrorMessage(error));
+  }
 }
 
 export async function deleteSession() {
