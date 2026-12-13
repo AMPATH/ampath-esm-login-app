@@ -7,6 +7,7 @@ module.exports = {
   moduleNameMapper: {
     '@openmrs/esm-framework': '@openmrs/esm-framework/mock',
     '\\.(s?css)$': 'identity-obj-proxy',
+    '\\.(png|jpe?g|gif|svg|webp)$': '<rootDir>/__mocks__/file.mock.js',
     '^lodash-es/(.*)$': 'lodash/$1',
     'lodash-es': 'lodash',
     dexie: require.resolve('dexie'),
@@ -16,5 +17,5 @@ module.exports = {
   testEnvironmentOptions: {
     url: 'http://localhost/',
   },
-  transformIgnorePatterns: ['/node_modules/', '\\.pnp\\.[^\\/]+$'],
+  transformIgnorePatterns: ['/node_modules/(?!@openmrs)', '\\.pnp\\.[^\\/]+$'],
 };
