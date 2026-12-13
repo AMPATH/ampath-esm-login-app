@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, InlineNotification, Loading, Modal } from '@carbon/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,8 @@ const OtpComponent: React.FC = () => {
   const [otpValue, setOtpValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Prevents duplicate verify requests from rapid clicks before `isLoading` re-renders the button.
+  const isVerifyingRef = useRef(false);
 
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -45,6 +47,10 @@ const OtpComponent: React.FC = () => {
   };
 
   const handleVerify = async () => {
+    if (isVerifyingRef.current) {
+      return;
+    }
+    isVerifyingRef.current = true;
     setIsLoading(true);
     setError(null);
     try {
@@ -66,6 +72,7 @@ const OtpComponent: React.FC = () => {
     } catch (error: any) {
       setError(error?.message || error?.attributes?.error || 'Invalid OTP or credentials');
     } finally {
+      isVerifyingRef.current = false;
       setIsLoading(false);
     }
   };
