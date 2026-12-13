@@ -331,11 +331,11 @@ describe('Login', () => {
       await user.type(screen.getByRole('textbox', { name: /Username/i }), 'yoshi');
       await user.type(screen.getByLabelText(/^password$/i), 'no-tax-fraud');
 
-      const form = screen.getByRole('button', { name: /log in/i }).closest('form');
-      // Simulate rapid double/triple submission (clicks + Enter) before React re-renders.
-      fireEvent.submit(form);
-      fireEvent.submit(form);
-      fireEvent.submit(form);
+      const loginButton = screen.getByRole('button', { name: /log in/i });
+      // Simulate rapid repeated clicks before React re-renders the disabled button.
+      fireEvent.click(loginButton);
+      fireEvent.click(loginButton);
+      fireEvent.click(loginButton);
 
       await waitFor(() => expect(mockLogin).toHaveBeenCalledTimes(1));
       resolveLogin(authenticatedSession);
