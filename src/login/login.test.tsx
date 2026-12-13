@@ -5,22 +5,19 @@ import { getSessionStore, refetchCurrentUser, type SessionStore, useConfig, useS
 import { mockConfig } from '../../__mocks__/config.mock';
 import renderWithRouter from '../test-helpers/render-with-router';
 import Login from './login.component';
-import { getEmailAndPhone, getOtp } from '../resources/otp.resource';
+import { getOtp } from '../resources/otp.resource';
 import { getOtpEnabledStatus } from '../utils/get-base-url';
 
 jest.mock('../utils/get-base-url', () => ({
   getOtpEnabledStatus: jest.fn(),
   getEtlBaseUrl: jest.fn(),
-  getOtpKey: jest.fn(),
 }));
 
 jest.mock('../resources/otp.resource', () => ({
-  getEmailAndPhone: jest.fn(),
   getOtp: jest.fn(),
 }));
 
 const mockGetOtpEnabledStatus = jest.mocked(getOtpEnabledStatus);
-const mockGetEmailAndPhone = jest.mocked(getEmailAndPhone);
 const mockGetOtp = jest.mocked(getOtp);
 
 const mockGetSessionStore = jest.mocked(getSessionStore);
@@ -322,7 +319,6 @@ describe('Login', () => {
       mockLogin.mockReset();
       mockLogin.mockImplementation(() => new Promise<SessionStore>((resolve) => (resolveLogin = resolve)));
       mockGetOtpEnabledStatus.mockResolvedValue(true);
-      mockGetEmailAndPhone.mockResolvedValue({ email: 'yoshi@example.com', phone: '0700000000' });
       mockGetOtp.mockResolvedValue('OTP sent');
 
       renderWithRouter(Login, {}, { route: '/login' });
@@ -341,8 +337,7 @@ describe('Login', () => {
       resolveLogin(authenticatedSession);
 
       await waitFor(() => expect(mockGetOtp).toHaveBeenCalledTimes(1));
-      expect(mockGetEmailAndPhone).toHaveBeenCalledTimes(1);
-      expect(mockGetOtp).toHaveBeenCalledWith('yoshi', 'no-tax-fraud', 'yoshi@example.com', '0700000000');
+      expect(mockGetOtp).toHaveBeenCalledWith('yoshi', 'no-tax-fraud');
     });
 
     it('allows a new attempt after a failed login', async () => {

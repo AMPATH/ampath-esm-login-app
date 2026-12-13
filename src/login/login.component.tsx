@@ -14,7 +14,7 @@ import {
 import { type ConfigSchema } from '../config-schema';
 import Logo from '../logo.component';
 import styles from './login.scss';
-import { getEmailAndPhone, getOtp } from '../resources/otp.resource';
+import { getOtp } from '../resources/otp.resource';
 import { getOtpEnabledStatus } from '../utils/get-base-url';
 import image from '../assets/medicine.jpg';
 import openmrsLogo from '../assets/openmrs.jpg';
@@ -139,9 +139,7 @@ const Login: React.FC = () => {
 
         if (isOtpEnabled === true && !isOtpExemptUser) {
           try {
-            const uuid = session?.user?.person?.uuid;
-            const { email, phone } = await getEmailAndPhone(uuid, sessionUsername, currentPassword);
-            const res = await getOtp(sessionUsername, currentPassword, email, phone);
+            const res = await getOtp(sessionUsername, currentPassword);
             navigate('otp', {
               state: {
                 username: sessionUsername,

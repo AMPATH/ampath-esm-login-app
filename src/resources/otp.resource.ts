@@ -1,55 +1,5 @@
-import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
-import { getEtlBaseUrl, getOtpKey, getSubDomain } from '../utils/get-base-url';
-
-const EMAIL_ATTRIBUTE_TYPE_UUID = 'ecabe213-160b-11ef-ad65-a0d3c1fcd41c';
-const PHONE_NUMBER_ATTRIBUTE_TYPE_UUID = '72a759a8-1359-11df-a1f1-0026b9348838';
-
-type ContactInfo = {
-  email?: string | null;
-  phone?: string | null;
-};
-
-export async function getEmailAndPhone(uuid: string, username: string, password: string): Promise<ContactInfo> {
-  const credentials = window.btoa(`${username}:${password}`);
-  try {
-    if (!uuid) return;
-    const url = `${restBaseUrl}/person/${uuid}?v=custom:attributes`;
-
-    const res = await openmrsFetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Basic ${credentials}`,
-      },
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.message);
-    }
-
-    const emailAttr = data.attributes?.find(
-      (attr) =>
-        !attr.voided && attr.attributeType?.uuid === EMAIL_ATTRIBUTE_TYPE_UUID && typeof attr.value === 'string',
-    );
-
-    const phoneAttr = data.attributes?.find(
-      (attr) => !attr.voided && attr.attributeType?.uuid === PHONE_NUMBER_ATTRIBUTE_TYPE_UUID,
-    );
-    const email = emailAttr?.value ?? null;
-    const phone = phoneAttr?.value ?? null;
-
-    if (!email && !phone) {
-      throw new Error(
-        'Neither email nor phone number has been configured. Please contact system administrator for assistance.',
-      );
-    }
-
-    return { email, phone };
-  } catch (error) {
-    throw new Error(error.message ?? 'Failed to fetch contact info');
-  }
-}
+import { openmrsFetch } from '@openmrs/esm-framework';
+import { getEtlBaseUrl } from '../utils/get-base-url';
 
 /**
  * openmrsFetch throws on non-2xx responses; the ETL server's message (and, for
@@ -65,10 +15,13 @@ export function otpErrorMessage(error: any): string {
   return message;
 }
 
-export async function getOtp(username: string, password: string, email: string, phone: string) {
+/**
+ * Requests a login OTP for the authenticated user. The ETL server identifies the
+ * user from the credentials and looks up where to send the code itself.
+ */
+export async function getOtp(username: string, password: string) {
   const etlBaseUrl = await getEtlBaseUrl();
-  const key = await getOtpKey();
-  const params = new URLSearchParams({ username, email, phone, key });
+  const params = new URLSearchParams({ username });
   const credentials = window.btoa(`${username}:${password}`);
 
   try {

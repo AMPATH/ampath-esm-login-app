@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { InlineLoading } from '@carbon/react';
 import styles from './resend-timer.scss';
-import { getEmailAndPhone, getOtp } from '../../resources/otp.resource';
-import { useSession } from '@openmrs/esm-framework';
+import { getOtp } from '../../resources/otp.resource';
 
 interface ResendTimerProps {
   username: string;
@@ -17,9 +16,6 @@ const ResendTimer: React.FC<ResendTimerProps> = ({ username, password }) => {
   const [error, setError] = useState<string | null>(null);
   // Guards against repeated clicks before the `isSending` state update has re-rendered the control.
   const isSendingRef = useRef(false);
-  const session = useSession();
-
-  const uuid = session?.user?.person?.uuid;
 
   useEffect(() => {
     if (secondsLeft === 0) return;
@@ -46,8 +42,7 @@ const ResendTimer: React.FC<ResendTimerProps> = ({ username, password }) => {
     setError(null);
 
     try {
-      const { email, phone } = await getEmailAndPhone(uuid, username, password);
-      await getOtp(username, password, email, phone);
+      await getOtp(username, password);
       // Start the cooldown only once a code has actually been sent.
       setSecondsLeft(RESEND_SECONDS);
     } catch (err: any) {
