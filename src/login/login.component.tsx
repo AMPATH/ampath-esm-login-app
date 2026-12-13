@@ -42,6 +42,7 @@ const Login: React.FC = () => {
   const [showPasswordField, setShowPasswordField] = useState(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const usernameInputRef = useRef<HTMLInputElement>(null);
+  const isSubmittingRef = useRef(false);
 
   useEffect(() => {
     if (!user) {
@@ -90,10 +91,15 @@ const Login: React.FC = () => {
       evt.preventDefault();
       evt.stopPropagation();
 
+      // Ignore re-submissions (double clicks, repeated Enter presses) while a login is in flight.
+      // A ref is used because state updates are async and would leave a window for duplicate requests.
+      if (isSubmittingRef.current) {
+        return false;
+      }
+
       // If credentials were autofilled, input onChange might not have been called
       const currentUsername = usernameInputRef.current?.value?.trim() || username;
       const currentPassword = passwordInputRef.current?.value || password;
-      const isOtpEnabled: boolean = await getOtpEnabledStatus();
 
       if (showPasswordOnSeparateScreen && !showPasswordField) {
         continueLogin();
@@ -105,91 +111,65 @@ const Login: React.FC = () => {
         return false;
       }
 
+      isSubmittingRef.current = true;
+      setIsLoggingIn(true);
+
+      const resetCredentials = () => {
+        setUsername('');
+        setPassword('');
+        if (showPasswordOnSeparateScreen) {
+          setShowPasswordField(false);
+        }
+      };
+
       try {
-        setIsLoggingIn(true);
+        const isOtpEnabled: boolean = await getOtpEnabledStatus();
         const sessionStore = await refetchCurrentUser(currentUsername, currentPassword);
-        const session = sessionStore.session;
-        const authenticated = sessionStore?.session?.authenticated;
-        const username = sessionStore?.session?.user?.username;
+        const session = sessionStore?.session;
+        const authenticated = session?.authenticated;
+
+        if (!authenticated) {
+          setErrorMessage(t('invalidCredentials', 'Invalid username or password'));
+          resetCredentials();
+          return false;
+        }
+
+        const sessionUsername = session?.user?.username ?? currentUsername;
         const isOtpExemptUser = session?.user?.roles?.some((role) => role.name === 'Disable login OTP');
 
         if (isOtpEnabled === true && !isOtpExemptUser) {
-          if (authenticated) {
-            if (session.sessionLocation) {
-              let to = loginLinks?.loginSuccess || '/home';
-              if (location?.state?.referrer) {
-                if (location.state.referrer.startsWith('/')) {
-                  to = `\${openmrsSpaBase}${location.state.referrer}`;
-                } else {
-                  to = location.state.referrer;
-                }
-              }
-              const uuid = session?.user?.person.uuid;
-              try {
-                const { email, phone } = await getEmailAndPhone(uuid, username, password);
-                const res = await getOtp(username, password, email, phone);
-                navigate('otp', {
-                  state: {
-                    username,
-                    password,
-                    referrer: location?.state?.referrer,
-                    message: res,
-                  },
-                });
-              } catch (err: any) {
-                setErrorMessage(err.message);
-                return;
-              }
-            } else if (!session.sessionLocation) {
-              const uuid = session?.user?.person.uuid;
-              const { email, phone } = await getEmailAndPhone(uuid, username, password);
-              try {
-                const res = await getOtp(username, password, email, phone);
-                navigate('otp', {
-                  state: {
-                    username,
-                    password,
-                    referrer: location?.state?.referrer,
-                    message: res,
-                  },
-                });
-              } catch (err: any) {
-                setErrorMessage(err.message);
-                return;
-              }
-            }
-          } else {
-            setErrorMessage(t('invalidCredentials', 'Invalid username or password'));
-            setUsername('');
-            setPassword('');
-            if (showPasswordOnSeparateScreen) {
-              setShowPasswordField(false);
-            }
+          try {
+            const uuid = session?.user?.person?.uuid;
+            const { email, phone } = await getEmailAndPhone(uuid, sessionUsername, currentPassword);
+            const res = await getOtp(sessionUsername, currentPassword, email, phone);
+            navigate('otp', {
+              state: {
+                username: sessionUsername,
+                password: currentPassword,
+                referrer: location?.state?.referrer,
+                message: res,
+              },
+            });
+          } catch (err: any) {
+            setErrorMessage(err?.message);
+            return false;
           }
-        } else {
-          if (authenticated) {
-            if (session.sessionLocation) {
-              let to = loginLinks?.loginSuccess || '/home';
-              if (location?.state?.referrer) {
-                if (location.state.referrer.startsWith('/')) {
-                  to = `\${openmrsSpaBase}${location.state.referrer}`;
-                } else {
-                  to = location.state.referrer;
-                }
-              }
+          return true;
+        }
 
-              openmrsNavigate({ to });
+        if (session.sessionLocation) {
+          let to = loginLinks?.loginSuccess || '/home';
+          if (location?.state?.referrer) {
+            if (location.state.referrer.startsWith('/')) {
+              to = `\${openmrsSpaBase}${location.state.referrer}`;
             } else {
-              navigate('/login/location');
-            }
-          } else {
-            setErrorMessage(t('invalidCredentials', 'Invalid username or password'));
-            setUsername('');
-            setPassword('');
-            if (showPasswordOnSeparateScreen) {
-              setShowPasswordField(false);
+              to = location.state.referrer;
             }
           }
+
+          openmrsNavigate({ to });
+        } else {
+          navigate('/login/location');
         }
 
         return true;
@@ -199,12 +179,9 @@ const Login: React.FC = () => {
         } else {
           setErrorMessage(t('invalidCredentials', 'Invalid username or password'));
         }
-        setUsername('');
-        setPassword('');
-        if (showPasswordOnSeparateScreen) {
-          setShowPasswordField(false);
-        }
+        resetCredentials();
       } finally {
+        isSubmittingRef.current = false;
         setIsLoggingIn(false);
       }
     },

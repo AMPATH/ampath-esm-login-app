@@ -1,7 +1,29 @@
 .link {
   cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: #007acc;
+  text-decoration: underline;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.sending {
+  display: inline-flex;
+  width: auto;
+  vertical-align: middle;
 }
 
 .timeLeft {
   color: #007acc;
+}
+
+.error {
+  color: #da1e28;
+  margin-top: 0.5rem;
 }

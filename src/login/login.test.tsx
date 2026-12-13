@@ -1,10 +1,27 @@
 import { useState } from 'react';
-import { waitFor, screen } from '@testing-library/react';
+import { fireEvent, waitFor, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getSessionStore, refetchCurrentUser, type SessionStore, useConfig, useSession } from '@openmrs/esm-framework';
 import { mockConfig } from '../../__mocks__/config.mock';
 import renderWithRouter from '../test-helpers/render-with-router';
 import Login from './login.component';
+import { getEmailAndPhone, getOtp } from '../resources/otp.resource';
+import { getOtpEnabledStatus } from '../utils/get-base-url';
+
+jest.mock('../utils/get-base-url', () => ({
+  getOtpEnabledStatus: jest.fn(),
+  getEtlBaseUrl: jest.fn(),
+  getOtpKey: jest.fn(),
+}));
+
+jest.mock('../resources/otp.resource', () => ({
+  getEmailAndPhone: jest.fn(),
+  getOtp: jest.fn(),
+}));
+
+const mockGetOtpEnabledStatus = jest.mocked(getOtpEnabledStatus);
+const mockGetEmailAndPhone = jest.mocked(getEmailAndPhone);
+const mockGetOtp = jest.mocked(getOtp);
 
 const mockGetSessionStore = jest.mocked(getSessionStore);
 const mockLogin = jest.mocked(refetchCurrentUser);
@@ -284,5 +301,69 @@ describe('Login', () => {
     const usernameInput = screen.getByRole('textbox', { name: /username/i });
 
     expect(usernameInput).toHaveFocus();
+  });
+
+  describe('duplicate submission guards', () => {
+    const authenticatedSession = {
+      session: {
+        authenticated: true,
+        sessionLocation: { uuid: 'loc-1' },
+        user: { username: 'yoshi', roles: [], person: { uuid: 'person-1' } },
+      },
+    } as unknown as SessionStore;
+
+    beforeEach(() => {
+      mockUseConfig.mockReturnValue({ ...mockConfig, showPasswordOnSeparateScreen: false });
+      mockUseSession.mockReturnValue({ authenticated: false, sessionId: '123' });
+    });
+
+    it('sends only one login and OTP request when the log in button is clicked repeatedly', async () => {
+      let resolveLogin: (value: SessionStore) => void;
+      mockLogin.mockReset();
+      mockLogin.mockImplementation(() => new Promise<SessionStore>((resolve) => (resolveLogin = resolve)));
+      mockGetOtpEnabledStatus.mockResolvedValue(true);
+      mockGetEmailAndPhone.mockResolvedValue({ email: 'yoshi@example.com', phone: '0700000000' });
+      mockGetOtp.mockResolvedValue('OTP sent');
+
+      renderWithRouter(Login, {}, { route: '/login' });
+      const user = userEvent.setup();
+
+      await user.type(screen.getByRole('textbox', { name: /Username/i }), 'yoshi');
+      await user.type(screen.getByLabelText(/^password$/i), 'no-tax-fraud');
+
+      const form = screen.getByRole('button', { name: /log in/i }).closest('form');
+      // Simulate rapid double/triple submission (clicks + Enter) before React re-renders.
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+
+      await waitFor(() => expect(mockLogin).toHaveBeenCalledTimes(1));
+      resolveLogin(authenticatedSession);
+
+      await waitFor(() => expect(mockGetOtp).toHaveBeenCalledTimes(1));
+      expect(mockGetEmailAndPhone).toHaveBeenCalledTimes(1);
+      expect(mockGetOtp).toHaveBeenCalledWith('yoshi', 'no-tax-fraud', 'yoshi@example.com', '0700000000');
+    });
+
+    it('allows a new attempt after a failed login', async () => {
+      mockLogin.mockReset();
+      mockLogin.mockResolvedValue({ session: { authenticated: false } } as unknown as SessionStore);
+      mockGetOtpEnabledStatus.mockResolvedValue(true);
+
+      renderWithRouter(Login, {}, { route: '/login' });
+      const user = userEvent.setup();
+
+      await user.type(screen.getByRole('textbox', { name: /Username/i }), 'yoshi');
+      await user.type(screen.getByLabelText(/^password$/i), 'wrong');
+      await user.click(screen.getByRole('button', { name: /log in/i }));
+      await screen.findByText(/invalid username or password/i);
+
+      await user.type(screen.getByRole('textbox', { name: /Username/i }), 'yoshi');
+      await user.type(screen.getByLabelText(/^password$/i), 'wrong-again');
+      await user.click(screen.getByRole('button', { name: /log in/i }));
+
+      await waitFor(() => expect(mockLogin).toHaveBeenCalledTimes(2));
+      expect(mockGetOtp).not.toHaveBeenCalled();
+    });
   });
 });
