@@ -24,7 +24,7 @@ describe('getOtp', () => {
     await expect(getOtp('yoshi', 'secret')).resolves.toBe('OTP sent');
 
     const [url, init] = mockOpenmrsFetch.mock.calls[0];
-    expect(url).toBe('https://etl.example/etl/otp?username=yoshi');
+    expect(url).toBe('https://etl.example/etl/otp');
     expect(init.headers).toEqual({ Authorization: `Basic ${window.btoa('yoshi:secret')}` });
   });
 

@@ -21,11 +21,10 @@ export function otpErrorMessage(error: any): string {
  */
 export async function getOtp(username: string, password: string) {
   const etlBaseUrl = await getEtlBaseUrl();
-  const params = new URLSearchParams({ username });
   const credentials = window.btoa(`${username}:${password}`);
 
   try {
-    const url = `${etlBaseUrl}/otp?${params.toString()}`;
+    const url = `${etlBaseUrl}/otp`;
 
     const res = await openmrsFetch(url, {
       headers: {
